@@ -430,4 +430,65 @@ requireOwner().then((ok) => {
   loadStaff();
   loadTodayOrders();
   loadCafeName();
+  loadMonthlyReport();
 });
+
+// Monthly report
+async function loadMonthlyReport() {
+  const box = document.getElementById("monthlyReport");
+  const monthInput = document.getElementById("reportMonth");
+  if (!box || !monthInput) return;
+  const now = new Date();
+  if (!monthInput.value) {
+    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  }
+  const [year, month] = monthInput.value.split("-").map(Number);
+  const start = new Date(year, month - 1, 1);
+  const end = new Date(year, month, 1);
+  box.innerHTML = "<p>Loading report...</p>";
+  const { data: orders, error } = await supabaseClient
+    .from("orders")
+    .select("id, status, cancelled_by, total_amount, created_at, order_items(quantity, unit_price, portion, menu_items(name))")
+    .gte("created_at", start.toISOString())
+    .lt("created_at", end.toISOString())
+    .order("created_at", { ascending: true });
+  if (error) { box.innerHTML = `<p>${error.message}</p>`; return; }
+
+  const paid = orders.filter((o) => o.status !== "cancelled");
+  const cancelled = orders.filter((o) => o.status === "cancelled");
+  const totalCash = paid.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  const cancelledCash = cancelled.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  const byCustomer = cancelled.filter((o) => o.cancelled_by === "customer").length;
+  const byChef = cancelled.filter((o) => o.cancelled_by === "chef").length;
+  const average = paid.length ? Math.round(totalCash / paid.length) : 0;
+
+  const itemTotals = new Map();
+  const dayTotals = new Map();
+  paid.forEach((order) => {
+    const day = new Date(order.created_at).getDate();
+    dayTotals.set(day, (dayTotals.get(day) || 0) + Number(order.total_amount || 0));
+    (order.order_items || []).forEach((item) => {
+      const name = item.menu_items ? item.menu_items.name : "Item";
+      const key = item.portion === "half" ? `${name} (Half)` : name;
+      const old = itemTotals.get(key) || { quantity: 0, money: 0 };
+      old.quantity += item.quantity;
+      old.money += item.quantity * Number(item.unit_price || 0);
+      itemTotals.set(key, old);
+    });
+  });
+  const bestItems = [...itemTotals.entries()].sort((a, b) => b[1].quantity - a[1].quantity).slice(0, 5);
+  const bestDay = [...dayTotals.entries()].sort((a, b) => b[1] - a[1])[0];
+
+  box.innerHTML = `
+    <p><strong>Total cash: ${totalCash} ETB</strong></p>
+    <p>Orders: ${paid.length} paid, ${cancelled.length} cancelled (${byCustomer} by customer, ${byChef} by chef)</p>
+    <p>Cancelled money: ${cancelledCash} ETB</p>
+    <p>Average order: ${average} ETB</p>
+    ${bestDay ? `<p>Best day: day ${bestDay[0]} - ${bestDay[1]} ETB</p>` : ""}
+    <h3>Best selling items</h3>
+    ${bestItems.length ? bestItems.map(([name, v]) => `<div class="order-row"><span>${name}</span><strong>${v.quantity} sold - ${v.money} ETB</strong></div>`).join("") : "<p>No sales this month.</p>"}
+  `;
+}
+
+const reportMonthInput = document.getElementById("reportMonth");
+if (reportMonthInput) reportMonthInput.addEventListener("change", loadMonthlyReport);
