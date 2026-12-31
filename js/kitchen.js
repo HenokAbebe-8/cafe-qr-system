@@ -13,20 +13,29 @@ function timeText(value) {
 
 let audioContext = null;
 let ringTimer = null;
+let soundEnabled = false;
 
 function enableSound() {
+  const button = document.getElementById("soundButton");
+  if (soundEnabled) {
+    soundEnabled = false;
+    if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+    if (button) button.textContent = "Enable Sound";
+    return;
+  }
   try {
     audioContext = audioContext || new AudioContext();
     audioContext.resume();
+    soundEnabled = true;
     beep();
-    const button = document.getElementById("soundButton");
-    if (button) button.textContent = "Sound On";
+    if (button) button.textContent = "Sound On - Tap to Turn Off";
   } catch (error) {
     console.log("Sound blocked by browser", error);
   }
 }
 
 function beep() {
+  if (!soundEnabled) return;
   try {
     audioContext = audioContext || new AudioContext();
     if (audioContext.state === "suspended") audioContext.resume();
@@ -46,7 +55,7 @@ function beep() {
 }
 
 function updateRing(orders) {
-  const waiting = orders.some((order) => ["new", "pending"].includes(order.status));
+  const waiting = soundEnabled && orders.some((order) => ["new", "pending"].includes(order.status));
   if (waiting && !ringTimer) {
     beep();
     ringTimer = setInterval(beep, 5000);
