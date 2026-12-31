@@ -442,9 +442,23 @@ async function loadMonthlyReport() {
   if (!monthInput.value) {
     monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   }
-  const [year, month] = monthInput.value.split("-").map(Number);
-  const start = new Date(year, month - 1, 1);
-  const end = new Date(year, month, 1);
+  let start, end, reportTitle;
+  const ethYearSelect = document.getElementById("reportEthYear");
+  const ethMonthSelect = document.getElementById("reportEthMonth");
+  if (calendarMode === "ethiopian" && ethYearSelect && ethMonthSelect && ethYearSelect.value) {
+    const ethYear = Number(ethYearSelect.value);
+    const ethMonth = Number(ethMonthSelect.value);
+    start = ethiopianToGregorian(ethYear, ethMonth, 1);
+    end = ethMonth === 13
+      ? ethiopianToGregorian(ethYear + 1, 1, 1)
+      : ethiopianToGregorian(ethYear, ethMonth + 1, 1);
+    reportTitle = `${ethiopianMonths[ethMonth - 1]} ${ethYear} EC`;
+  } else {
+    const [year, month] = monthInput.value.split("-").map(Number);
+    start = new Date(year, month - 1, 1);
+    end = new Date(year, month, 1);
+    reportTitle = monthInput.value;
+  }
   box.innerHTML = "<p>Loading report...</p>";
   const { data: orders, error } = await supabaseClient
     .from("orders")
@@ -480,6 +494,7 @@ async function loadMonthlyReport() {
   const bestDay = [...dayTotals.entries()].sort((a, b) => b[1] - a[1])[0];
 
   box.innerHTML = `
+    <p><strong>${reportTitle}</strong></p>
     <p><strong>Total cash: ${totalCash} ETB</strong></p>
     <p>Orders: ${paid.length} paid, ${cancelled.length} cancelled (${byCustomer} by customer, ${byChef} by chef)</p>
     <p>Cancelled money: ${cancelledCash} ETB</p>
@@ -492,3 +507,29 @@ async function loadMonthlyReport() {
 
 const reportMonthInput = document.getElementById("reportMonth");
 if (reportMonthInput) reportMonthInput.addEventListener("change", loadMonthlyReport);
+
+
+// Monthly report Ethiopian month picker
+function setupReportEthPicker() {
+  const yearSelect = document.getElementById("reportEthYear");
+  const monthSelect = document.getElementById("reportEthMonth");
+  const picker = document.getElementById("reportEthPicker");
+  const gregInput = document.getElementById("reportMonth");
+  if (!yearSelect || !monthSelect) return;
+  const today = ethiopianParts(new Date());
+  for (let y = today.year - 2; y <= today.year + 1; y++) yearSelect.add(new Option(y, y));
+  ethiopianMonths.forEach((name, index) => monthSelect.add(new Option(name, index + 1)));
+  yearSelect.value = today.year;
+  monthSelect.value = today.month;
+  const sync = () => {
+    if (picker) picker.hidden = calendarMode !== "ethiopian";
+    if (gregInput) gregInput.hidden = calendarMode === "ethiopian";
+  };
+  document.querySelectorAll("[data-calendar]").forEach((button) => {
+    button.addEventListener("click", () => { sync(); loadMonthlyReport(); });
+  });
+  yearSelect.addEventListener("change", loadMonthlyReport);
+  monthSelect.addEventListener("change", loadMonthlyReport);
+  sync();
+}
+setupReportEthPicker();
