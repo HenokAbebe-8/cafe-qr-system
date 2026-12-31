@@ -11,18 +11,54 @@ function timeText(value) {
   return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function beep() {
+let audioContext = null;
+let ringTimer = null;
+
+function enableSound() {
   try {
-    const audio = new AudioContext();
-    const oscillator = audio.createOscillator();
-    oscillator.frequency.value = 880;
-    oscillator.connect(audio.destination);
-    oscillator.start();
-    oscillator.stop(audio.currentTime + 0.25);
+    audioContext = audioContext || new AudioContext();
+    audioContext.resume();
+    beep();
+    const button = document.getElementById("soundButton");
+    if (button) button.textContent = "Sound On";
   } catch (error) {
     console.log("Sound blocked by browser", error);
   }
 }
+
+function beep() {
+  try {
+    audioContext = audioContext || new AudioContext();
+    if (audioContext.state === "suspended") audioContext.resume();
+    [0, 0.35, 0.7].forEach((delay) => {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.frequency.value = 880;
+      gain.gain.value = 0.25;
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(audioContext.currentTime + delay);
+      oscillator.stop(audioContext.currentTime + delay + 0.25);
+    });
+  } catch (error) {
+    console.log("Sound blocked by browser", error);
+  }
+}
+
+function updateRing(orders) {
+  const waiting = orders.some((order) => ["new", "pending"].includes(order.status));
+  if (waiting && !ringTimer) {
+    beep();
+    ringTimer = setInterval(beep, 5000);
+  }
+  if (!waiting && ringTimer) {
+    clearInterval(ringTimer);
+    ringTimer = null;
+  }
+}
+
+const soundButton = document.getElementById("soundButton");
+if (soundButton) soundButton.addEventListener("click", enableSound);
 
 async function requireStaff() {
   const { data: sessionData } = await supabaseClient.auth.getSession();
@@ -60,6 +96,7 @@ async function loadOrders() {
   const newIds = orders.map((order) => order.id);
   const hasNewOrder = newIds.some((id) => !knownOrderIds.has(id));
   if (!firstLoad && hasNewOrder) beep();
+  updateRing(orders);
   knownOrderIds = new Set(newIds);
   firstLoad = false;
 
