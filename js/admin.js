@@ -276,7 +276,7 @@ async function loadTodayOrders() {
   end.setDate(end.getDate() + 1);
   const { data: orders, error } = await supabaseClient
     .from("orders")
-    .select("id, status, total_amount, created_at, restaurant_tables(table_number)")
+    .select("id, status, note, total_amount, created_at, restaurant_tables(table_number), order_items(quantity, unit_price, portion, menu_items(name))")
     .gte("created_at", start.toISOString())
     .lt("created_at", end.toISOString())
     .order("created_at", { ascending: false });
@@ -289,12 +289,17 @@ async function loadTodayOrders() {
   const dayLabel = start.toLocaleDateString();
   document.getElementById("todaySummary").textContent =
     `${dayLabel}: ${orders.length} orders, ${money(total)} total (cash)`;
-  document.getElementById("todayOrders").innerHTML = orders.map((order) =>
-    `<div class="cart-row">
-      <span>#${order.id} Table ${order.restaurant_tables ? order.restaurant_tables.table_number : "?"} - ${order.status}</span>
+  document.getElementById("todayOrders").innerHTML = orders.map((order) => {
+    const items = (order.order_items || []).map((item) =>
+      `${item.menu_items ? item.menu_items.name : "Item"}${item.portion === "half" ? " (Half)" : ""} x ${item.quantity}`
+    ).join(", ");
+    const time = new Date(order.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `<div class="cart-row">
+      <span>#${order.id} Table ${order.restaurant_tables ? order.restaurant_tables.table_number : "?"} - ${order.status} - ${time}<br>
+      <small>${items}${order.note ? ` | Note: ${order.note}` : ""}</small></span>
       <strong>${money(order.total_amount)}</strong>
-    </div>`
-  ).join("") || "<p>No orders on this day.</p>";
+    </div>`;
+  }).join("") || "<p>No orders on this day.</p>";
 }
 
 const historyDateInput = document.getElementById("historyDate");
