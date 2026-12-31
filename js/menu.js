@@ -9,6 +9,7 @@ let categories = [];
 let menuItems = [];
 let cart = new Map();
 let selectedPortion = new Map();
+let cafeSettings = null;
 let currentOrderId = null;
 let statusTimer = null;
 
@@ -41,7 +42,10 @@ function categoryName(category) { return language === "am" && category.name_am ?
 function money(value) { return `${Number(value).toFixed(0)} ETB`; }
 
 function setTexts() {
-  $("cafeName").textContent = t().cafe;
+  $("cafeName").textContent = cafeSettings
+    ? (language === "am" && cafeSettings.cafe_name_am ? cafeSettings.cafe_name_am : cafeSettings.cafe_name)
+    : t().cafe;
+  document.title = $("cafeName").textContent;
   $("tableLabel").textContent = `${t().table} ${tableNumber}`;
   $("specialTitle").textContent = t().special;
   $("cartTitle").textContent = t().cart;
@@ -158,10 +162,13 @@ async function loadMenu() {
   setTexts();
   $("message").textContent = t().loading;
 
-  const [categoryResult, menuResult] = await Promise.all([
+  const [categoryResult, menuResult, settingsResult] = await Promise.all([
     supabaseClient.from("categories").select("*").order("sort_order"),
-    supabaseClient.from("menu_items").select("*").order("id")
+    supabaseClient.from("menu_items").select("*").order("id"),
+    supabaseClient.from("cafe_settings").select("*").eq("id", 1).single()
   ]);
+  if (!settingsResult.error) cafeSettings = settingsResult.data;
+  setTexts();
 
   if (categoryResult.error || menuResult.error) {
     console.error(categoryResult.error || menuResult.error);

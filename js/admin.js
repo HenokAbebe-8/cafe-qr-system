@@ -398,6 +398,26 @@ if (historyDateInput) {
   historyDateInput.addEventListener("change", loadTodayOrders);
 }
 
+async function loadCafeName() {
+  const { data, error } = await supabaseClient
+    .from("cafe_settings").select("*").eq("id", 1).single();
+  if (error || !data) return;
+  document.getElementById("cafeNameInput").value = data.cafe_name || "";
+  document.getElementById("cafeNameAmInput").value = data.cafe_name_am || "";
+}
+
+const cafeNameForm = document.getElementById("cafeNameForm");
+if (cafeNameForm) {
+  cafeNameForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const { error } = await supabaseClient.from("cafe_settings").update({
+      cafe_name: document.getElementById("cafeNameInput").value.trim(),
+      cafe_name_am: document.getElementById("cafeNameAmInput").value.trim() || null
+    }).eq("id", 1);
+    showMessage(error ? error.message : "Cafe name saved.");
+  });
+}
+
 document.getElementById("logoutButton").onclick = async () => {
   await supabaseClient.auth.signOut();
   window.location.href = "login.html";
@@ -409,4 +429,5 @@ requireOwner().then((ok) => {
   loadTables();
   loadStaff();
   loadTodayOrders();
+  loadCafeName();
 });
