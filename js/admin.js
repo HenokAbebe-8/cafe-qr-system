@@ -275,7 +275,8 @@ async function loadStaff() {
     const buttons = isMe
       ? "<p><strong>This is you. Your role cannot be changed here.</strong></p>"
       : `<button type="button" data-role-chef="${person.user_id}">Make Chef</button>
-         <button type="button" data-role-owner="${person.user_id}">Make Owner</button>`;
+         <button type="button" data-role-owner="${person.user_id}">Make Owner</button>
+         <button type="button" class="cancel-button" data-remove-staff="${person.user_id}">Remove Staff</button>`;
     return `<article class="menu-card">
       <h3>${person.role}${isMe ? " (you)" : ""}</h3>
       <p>${person.user_id}</p>
@@ -287,6 +288,15 @@ async function loadStaff() {
     button.onclick = async () => {
       await supabaseClient.from("staff").update({ role: "chef" })
         .eq("user_id", button.dataset.roleChef);
+      loadStaff();
+    };
+  });
+  document.querySelectorAll("[data-remove-staff]").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("Remove this staff member? They will lose kitchen/admin access.")) return;
+      const { error } = await supabaseClient.from("staff").delete()
+        .eq("user_id", button.dataset.removeStaff);
+      showMessage(error ? error.message : "Staff removed. They can no longer enter kitchen or admin.");
       loadStaff();
     };
   });
