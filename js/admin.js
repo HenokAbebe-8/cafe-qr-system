@@ -267,12 +267,18 @@ document.getElementById("addStaffForm").addEventListener("submit", async (event)
 });
 
 async function loadTodayOrders() {
-  const start = new Date();
+  const dateInput = document.getElementById("historyDate");
+  const start = dateInput && dateInput.value
+    ? new Date(`${dateInput.value}T00:00:00`)
+    : new Date();
   start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
   const { data: orders, error } = await supabaseClient
     .from("orders")
     .select("id, status, total_amount, created_at, restaurant_tables(table_number)")
     .gte("created_at", start.toISOString())
+    .lt("created_at", end.toISOString())
     .order("created_at", { ascending: false });
   if (error) { showMessage(error.message); return; }
 
@@ -280,14 +286,21 @@ async function loadTodayOrders() {
     .filter((order) => order.status !== "cancelled")
     .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
 
+  const dayLabel = start.toLocaleDateString();
   document.getElementById("todaySummary").textContent =
-    `Today: ${orders.length} orders, ${money(total)} total (cash)`;
+    `${dayLabel}: ${orders.length} orders, ${money(total)} total (cash)`;
   document.getElementById("todayOrders").innerHTML = orders.map((order) =>
     `<div class="cart-row">
       <span>#${order.id} Table ${order.restaurant_tables ? order.restaurant_tables.table_number : "?"} - ${order.status}</span>
       <strong>${money(order.total_amount)}</strong>
     </div>`
-  ).join("") || "<p>No orders today.</p>";
+  ).join("") || "<p>No orders on this day.</p>";
+}
+
+const historyDateInput = document.getElementById("historyDate");
+if (historyDateInput) {
+  historyDateInput.value = new Date().toLocaleDateString("en-CA");
+  historyDateInput.addEventListener("change", loadTodayOrders);
 }
 
 document.getElementById("logoutButton").onclick = async () => {

@@ -81,9 +81,11 @@ async function loadOrders() {
         <label>Waiting minutes
           <input type="number" min="1" max="120" value="10" id="minutes-${order.id}">
         </label>
-        <button type="button" data-action="preparing" data-id="${order.id}">Accept / Preparing</button>`;
+        <button type="button" data-action="preparing" data-id="${order.id}">Accept / Preparing</button>
+        <button type="button" data-action="cancelled" data-id="${order.id}">Cancel Order</button>`;
     } else if (["preparing", "accepted"].includes(order.status)) {
-      buttons = `<button type="button" data-action="ready" data-id="${order.id}">Ready</button>`;
+      buttons = `<button type="button" data-action="ready" data-id="${order.id}">Ready</button>
+        <button type="button" data-action="cancelled" data-id="${order.id}">Cancel Order</button>`;
     } else if (order.status === "ready") {
       buttons = `<button type="button" data-action="done" data-id="${order.id}">Done / Served</button>`;
     }
@@ -104,6 +106,7 @@ async function loadOrders() {
 }
 
 async function updateOrder(orderId, status) {
+  if (status === "cancelled" && !confirm(`Cancel order #${orderId}?`)) return;
   const changes = { status, updated_at: new Date().toISOString() };
   if (status === "preparing") {
     const input = document.getElementById(`minutes-${orderId}`);
