@@ -12,19 +12,42 @@ const ethiopianMonths = [
   "Ginbot (ግንቦት)", "Sene (ሰኔ)", "Hamle (ሐምሌ)", "Nehase (ነሐሴ)", "Pagumen (ጳጉሜን)"
 ];
 
-function ethiopianDateText(date) {
-  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
+function gregorianToJdn(y, m, d) {
   const a = Math.floor((14 - m) / 12);
   const y2 = y + 4800 - a;
   const m2 = m + 12 * a - 3;
-  const jdn = d + Math.floor((153 * m2 + 2) / 5) + 365 * y2
+  return d + Math.floor((153 * m2 + 2) / 5) + 365 * y2
     + Math.floor(y2 / 4) - Math.floor(y2 / 100) + Math.floor(y2 / 400) - 32045;
-  const r = (jdn - 1723856) % 1461;
+}
+
+function ethiopianParts(date) {
+  const jdn = gregorianToJdn(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  const r = (jdn - 1724221) % 1461;
   const n = (r % 365) + 365 * Math.floor(r / 1460);
-  const year = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
-  const month = Math.floor(n / 30) + 1;
-  const day = (n % 30) + 1;
-  return `${ethiopianMonths[month - 1]} ${day}, ${year} EC`;
+  return {
+    year: 4 * Math.floor((jdn - 1724221) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460) + 1,
+    month: Math.floor(n / 30) + 1,
+    day: (n % 30) + 1
+  };
+}
+
+function ethiopianToGregorian(year, month, day) {
+  const jdn = 1724221 + 365 * (year - 1) + Math.floor(year / 4) + 30 * (month - 1) + (day - 1);
+  const a = jdn + 32044;
+  const b = Math.floor((4 * a + 3) / 146097);
+  const c = a - Math.floor(146097 * b / 4);
+  const d = Math.floor((4 * c + 3) / 1461);
+  const e = c - Math.floor(1461 * d / 4);
+  const m = Math.floor((5 * e + 2) / 153);
+  const dayG = e - Math.floor((153 * m + 2) / 5) + 1;
+  const monthG = m + 3 - 12 * Math.floor(m / 10);
+  const yearG = 100 * b + d - 4800 + Math.floor(m / 10);
+  return new Date(yearG, monthG - 1, dayG);
+}
+
+function ethiopianDateText(date) {
+  const parts = ethiopianParts(date);
+  return `${ethiopianMonths[parts.month - 1]} ${parts.day}, ${parts.year} EC`;
 }
 
 function money(value) { return `${Number(value).toFixed(0)} ETB`; }
@@ -326,14 +349,48 @@ async function loadTodayOrders() {
   }).join("") || "<p>No orders on this day.</p>";
 }
 
+function fillEthiopianPicker() {
+  const yearSelect = document.getElementById("ethYear");
+  const monthSelect = document.getElementById("ethMonth");
+  const daySelect = document.getElementById("ethDay");
+  if (!yearSelect || yearSelect.options.length) return;
+  const today = ethiopianParts(new Date());
+  for (let y = today.year - 5; y <= today.year + 1; y++) {
+    yearSelect.add(new Option(y, y));
+  }
+  ethiopianMonths.forEach((name, index) => monthSelect.add(new Option(name, index + 1)));
+  for (let d = 1; d <= 30; d++) daySelect.add(new Option(d, d));
+  yearSelect.value = today.year;
+  monthSelect.value = today.month;
+  daySelect.value = today.day;
+}
+
 document.querySelectorAll("[data-calendar]").forEach((button) => {
   button.onclick = () => {
     calendarMode = button.dataset.calendar;
     document.querySelectorAll("[data-calendar]").forEach((b) =>
       b.classList.toggle("selected", b === button));
+    const ethPicker = document.getElementById("ethPicker");
+    const gregPicker = document.getElementById("historyDate");
+    if (ethPicker) ethPicker.hidden = calendarMode !== "ethiopian";
+    if (gregPicker) gregPicker.hidden = calendarMode === "ethiopian";
+    fillEthiopianPicker();
     loadTodayOrders();
   };
 });
+
+const ethShowButton = document.getElementById("ethShow");
+if (ethShowButton) {
+  ethShowButton.onclick = () => {
+    const year = Number(document.getElementById("ethYear").value);
+    const month = Number(document.getElementById("ethMonth").value);
+    const day = Number(document.getElementById("ethDay").value);
+    const gregorian = ethiopianToGregorian(year, month, day);
+    document.getElementById("historyDate").value =
+      gregorian.toLocaleDateString("en-CA");
+    loadTodayOrders();
+  };
+}
 
 const historyDateInput = document.getElementById("historyDate");
 if (historyDateInput) {
