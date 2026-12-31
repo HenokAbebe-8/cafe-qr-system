@@ -97,4 +97,32 @@ main { max-width: 760px; margin: 0 auto; padding: 14px; }
 #orderButton { width: 100%; margin-top: 14px; }
 .message, .status { font-weight: bold; }
 .status { background: #dcfce7; border-radius: 10px; padding: 12px; }
-button.selected { outline: 3px solid #b8860b; }
+
+.portion-row { display: flex; gap: 10px; margin: 10px 0; }
+.portion-row button {
+  flex: 1;
+  background: #f5f5f5;
+  color: #235347;
+  border: 2px solid #235347;
+  border-radius: 10px;
+  padding: 10px 6px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.portion-row button.selected {
+  background: #235347;
+  color: #ffffff;
+  border-color: #b8860b;
+  outline: 3px solid #b8860b;
+}
+#cancelButton {
+  width: 100%;
+  margin-top: 10px;
+  background: #ffffff;
+  color: #b00020;
+  border: 2px solid #b00020;
+  border-radius: 10px;
+  padding: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
