@@ -8,6 +8,19 @@ let currentUserId = null;
 function money(value) { return `${Number(value).toFixed(0)} ETB`; }
 function showMessage(text) { adminMessage.textContent = text; }
 
+async function uploadMenuImage(file) {
+  const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
+  const path = `${Date.now()}-${safeName}`;
+  const { error } = await supabaseClient.storage
+    .from("menu-images")
+    .upload(path, file);
+  if (error) throw error;
+  const { data } = supabaseClient.storage
+    .from("menu-images")
+    .getPublicUrl(path);
+  return data.publicUrl;
+}
+
 async function requireOwner() {
   const { data: sessionData } = await supabaseClient.auth.getSession();
   if (!sessionData.session) {
@@ -53,6 +66,7 @@ async function loadMenuAdmin() {
       <button type="button" data-toggle-available="${item.id}">${item.available ? "Mark Sold Out" : "Mark Available"}</button>
       <button type="button" data-toggle-special="${item.id}">${item.is_daily_special ? "Remove Special" : "Make Daily Special"}</button>
       <button type="button" data-edit-price="${item.id}">Change Price</button>
+      <button type="button" data-change-image="${item.id}">Change Image</button>
       <button type="button" data-delete-item="${item.id}">Delete</button>
     </article>`;
   }).join("");
@@ -84,6 +98,29 @@ async function loadMenuAdmin() {
       loadMenuAdmin();
     };
   });
+  document.querySelectorAll("[data-change-image]").forEach((button) => {
+    button.onclick = () => {
+      const item = menuItems.find((m) => m.id === Number(button.dataset.changeImage));
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = "image/*";
+      picker.onchange = async () => {
+        if (!picker.files.length) return;
+        try {
+          showMessage("Uploading image...");
+          const imageUrl = await uploadMenuImage(picker.files[0]);
+          const { error } = await supabaseClient.from("menu_items")
+            .update({ image_url: imageUrl }).eq("id", item.id);
+          if (error) throw error;
+          showMessage("Image changed.");
+          loadMenuAdmin();
+        } catch (error) {
+          showMessage(error.message);
+        }
+      };
+      picker.click();
+    };
+  });
   document.querySelectorAll("[data-delete-item]").forEach((button) => {
     button.onclick = async () => {
       const item = menuItems.find((m) => m.id === Number(button.dataset.deleteItem));
@@ -98,13 +135,24 @@ async function loadMenuAdmin() {
 
 document.getElementById("addItemForm").addEventListener("submit", async (event) => {
   event.preventDefault();
+  let imageUrl = document.getElementById("itemImage").value.trim() || null;
+  const imageFile = document.getElementById("itemImageFile").files[0];
+  if (imageFile) {
+    try {
+      showMessage("Uploading image...");
+      imageUrl = await uploadMenuImage(imageFile);
+    } catch (error) {
+      showMessage(error.message);
+      return;
+    }
+  }
   const { error } = await supabaseClient.from("menu_items").insert({
     category_id: Number(document.getElementById("itemCategory").value),
     name: document.getElementById("itemName").value.trim(),
     name_am: document.getElementById("itemNameAm").value.trim() || null,
     description: document.getElementById("itemDescription").value.trim(),
     price: Number(document.getElementById("itemPrice").value),
-    image_url: document.getElementById("itemImage").value.trim() || null,
+    image_url: imageUrl,
     available: true,
     is_daily_special: document.getElementById("itemSpecial").checked
   });
