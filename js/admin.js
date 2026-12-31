@@ -321,7 +321,7 @@ async function loadTodayOrders() {
   end.setDate(end.getDate() + 1);
   const { data: orders, error } = await supabaseClient
     .from("orders")
-    .select("id, status, note, total_amount, created_at, restaurant_tables(table_number), order_items(quantity, unit_price, portion, menu_items(name))")
+    .select("id, status, cancelled_by, note, total_amount, created_at, restaurant_tables(table_number), order_items(quantity, unit_price, portion, menu_items(name))")
     .gte("created_at", start.toISOString())
     .lt("created_at", end.toISOString())
     .order("created_at", { ascending: false });
@@ -342,7 +342,7 @@ async function loadTodayOrders() {
     ).join(", ");
     const time = new Date(order.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return `<div class="cart-row">
-      <span>#${order.id} Table ${order.restaurant_tables ? order.restaurant_tables.table_number : "?"} - ${order.status} - ${time}<br>
+      <span>#${order.id} Table ${order.restaurant_tables ? order.restaurant_tables.table_number : "?"} - ${order.status}${order.status === "cancelled" && order.cancelled_by ? ` by ${order.cancelled_by}` : ""} - ${time}<br>
       <small>${items}${order.note ? ` | Note: ${order.note}` : ""}</small></span>
       <strong>${money(order.total_amount)}</strong>
     </div>`;

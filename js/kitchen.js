@@ -108,6 +108,7 @@ async function loadOrders() {
 async function updateOrder(orderId, status) {
   if (status === "cancelled" && !confirm(`Cancel order #${orderId}?`)) return;
   const changes = { status, updated_at: new Date().toISOString() };
+  if (status === "cancelled") changes.cancelled_by = "chef";
   if (status === "preparing") {
     const input = document.getElementById(`minutes-${orderId}`);
     changes.estimated_minutes = input ? Number(input.value) || null : null;
