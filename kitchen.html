@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitchen</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Kitchen</h1>
+      <p>Live orders</p>
+    </div>
+    <button id="logoutButton" type="button">Logout</button>
+  </header>
+
+  <main>
+    <p id="kitchenMessage" class="message"></p>
+
+    <h2 class="category-title">Waiter Calls</h2>
+    <section id="waiterCalls" class="menu-grid"></section>
+
+    <h2 class="category-title">Orders</h2>
+    <section id="orders" class="menu-grid"></section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/kitchen.js"></script>
+</body>
+</html>

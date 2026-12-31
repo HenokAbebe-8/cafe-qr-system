@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cafe Menu</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 id="cafeName">Cafe Menu</h1>
+      <p id="tableLabel">Table</p>
+    </div>
+    <button id="languageButton" type="button">አማርኛ</button>
+  </header>
+
+  <main>
+    <section id="specialSection" class="special" hidden>
+      <h2 id="specialTitle">Daily Special</h2>
+      <div id="specialItems"></div>
+    </section>
+
+    <p id="message" class="message">Loading menu...</p>
+    <section id="menu"></section>
+
+    <section class="cart">
+      <h2 id="cartTitle">Your Order</h2>
+      <div id="cartItems"><p>Your cart is empty.</p></div>
+      <label id="noteLabel" for="orderNote">Note (example: no sugar)</label>
+      <input id="orderNote" type="text" maxlength="120">
+      <div class="total-row">
+        <span id="totalLabel">Total</span>
+        <strong id="cartTotal">0 ETB</strong>
+      </div>
+      <button id="orderButton" type="button" disabled>Send Order</button>
+      <button id="waiterButton" type="button" class="secondary">Call Waiter</button>
+      <p id="orderStatus" class="status" hidden></p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/menu.js"></script>
+</body>
+</html>

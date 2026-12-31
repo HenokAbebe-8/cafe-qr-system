@@ -1,0 +1,233 @@
+// Customer menu page
+// Table number comes from the QR link, example: index.html?table=5
+
+const params = new URLSearchParams(window.location.search);
+const tableNumber = Number(params.get("table") || 1);
+
+let language = "en";
+let categories = [];
+let menuItems = [];
+let cart = new Map();
+let currentOrderId = null;
+let statusTimer = null;
+
+const words = {
+  en: {
+    cafe: "Cafe Menu", table: "Table", special: "Daily Special",
+    cart: "Your Order", empty: "Your cart is empty.",
+    note: "Note (example: no sugar)", total: "Total",
+    send: "Send Order", waiter: "Call Waiter", soldOut: "Sold out",
+    loading: "Loading menu...", loadError: "Menu could not load. Check internet and refresh.",
+    sent: "Order sent. Please wait.", waiterSent: "Waiter called. Please wait.",
+    status: { new: "Order received", preparing: "Preparing your order", ready: "Your order is ready", done: "Order finished. Thank you!", cancelled: "Order cancelled" }
+  },
+  am: {
+    cafe: "የካፌ ምናሌ", table: "ጠረጴዛ", special: "የዛሬ ልዩ",
+    cart: "ትዕዛዝዎ", empty: "ጋሪዎ ባዶ ነው።",
+    note: "ማስታወሻ (ለምሳሌ፡ ስኳር አይጨመር)", total: "ድምር",
+    send: "ትዕዛዝ ላክ", waiter: "አስተናጋጅ ጥራ", soldOut: "አልቋል",
+    loading: "ምናሌው እየተጫነ ነው...", loadError: "ምናሌው አልተጫነም። ኢንተርኔትዎን ይፈትሹ።",
+    sent: "ትዕዛዙ ተልኳል። እባክዎ ይጠብቁ።", waiterSent: "አስተናጋጁ ተጠርቷል። እባክዎ ይጠብቁ።",
+    status: { new: "ትዕዛዙ ደርሷል", preparing: "ትዕዛዝዎ እየተዘጋጀ ነው", ready: "ትዕዛዝዎ ዝግጁ ነው", done: "ትዕዛዙ ተጠናቋል። እናመሰግናለን!", cancelled: "ትዕዛዙ ተሰርዟል" }
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+
+function t() { return words[language]; }
+function itemName(item) { return language === "am" && item.name_am ? item.name_am : item.name; }
+function categoryName(category) { return language === "am" && category.name_am ? category.name_am : category.name; }
+function money(value) { return `${Number(value).toFixed(0)} ETB`; }
+
+function setTexts() {
+  $("cafeName").textContent = t().cafe;
+  $("tableLabel").textContent = `${t().table} ${tableNumber}`;
+  $("specialTitle").textContent = t().special;
+  $("cartTitle").textContent = t().cart;
+  $("noteLabel").textContent = t().note;
+  $("totalLabel").textContent = t().total;
+  $("orderButton").textContent = t().send;
+  $("waiterButton").textContent = t().waiter;
+  $("languageButton").textContent = language === "en" ? "አማርኛ" : "English";
+}
+
+function changeQuantity(itemId, change) {
+  const next = (cart.get(itemId) || 0) + change;
+  if (next <= 0) cart.delete(itemId);
+  else cart.set(itemId, Math.min(next, 50));
+  renderMenu();
+  renderCart();
+}
+
+function menuCard(item) {
+  const quantity = cart.get(item.id) || 0;
+  const image = item.image_url ? `<img src="${item.image_url}" alt="">` : "";
+  const action = item.available
+    ? `<div class="quantity-row">
+         <button type="button" data-minus="${item.id}">-</button>
+         <span class="quantity">${quantity}</span>
+         <button type="button" data-plus="${item.id}">+</button>
+       </div>`
+    : `<p class="sold-out">${t().soldOut}</p>`;
+
+  return `<article class="menu-card">
+    ${image}
+    <h3>${itemName(item)}</h3>
+    <p>${item.description || ""}</p>
+    <p class="price">${money(item.price)}</p>
+    ${action}
+  </article>`;
+}
+
+function bindQuantityButtons() {
+  document.querySelectorAll("[data-plus]").forEach((button) => {
+    button.onclick = () => changeQuantity(Number(button.dataset.plus), 1);
+  });
+  document.querySelectorAll("[data-minus]").forEach((button) => {
+    button.onclick = () => changeQuantity(Number(button.dataset.minus), -1);
+  });
+}
+
+function renderMenu() {
+  const specials = menuItems.filter((item) => item.is_daily_special && item.available);
+  $("specialSection").hidden = specials.length === 0;
+  $("specialItems").innerHTML = specials.map(menuCard).join("");
+
+  $("menu").innerHTML = categories.map((category) => {
+    const items = menuItems.filter((item) => item.category_id === category.id);
+    if (!items.length) return "";
+    return `<h2 class="category-title">${categoryName(category)}</h2>
+      <div class="menu-grid">${items.map(menuCard).join("")}</div>`;
+  }).join("");
+
+  bindQuantityButtons();
+}
+
+function cartTotal() {
+  let total = 0;
+  for (const [itemId, quantity] of cart) {
+    const item = menuItems.find((menuItem) => menuItem.id === itemId);
+    if (item) total += Number(item.price) * quantity;
+  }
+  return total;
+}
+
+function renderCart() {
+  if (!cart.size) {
+    $("cartItems").innerHTML = `<p>${t().empty}</p>`;
+  } else {
+    $("cartItems").innerHTML = [...cart.entries()].map(([itemId, quantity]) => {
+      const item = menuItems.find((menuItem) => menuItem.id === itemId);
+      return `<div class="cart-row"><span>${itemName(item)} x ${quantity}</span><strong>${money(item.price * quantity)}</strong></div>`;
+    }).join("");
+  }
+  $("cartTotal").textContent = money(cartTotal());
+  $("orderButton").disabled = cart.size === 0;
+}
+
+async function loadMenu() {
+  setTexts();
+  $("message").textContent = t().loading;
+
+  const [categoryResult, menuResult] = await Promise.all([
+    supabaseClient.from("categories").select("*").order("sort_order"),
+    supabaseClient.from("menu_items").select("*").order("id")
+  ]);
+
+  if (categoryResult.error || menuResult.error) {
+    console.error(categoryResult.error || menuResult.error);
+    $("message").textContent = t().loadError;
+    return;
+  }
+
+  categories = categoryResult.data || [];
+  menuItems = menuResult.data || [];
+  $("message").textContent = "";
+  renderMenu();
+  renderCart();
+}
+
+async function checkOrderStatus() {
+  if (!currentOrderId) return;
+  const { data, error } = await supabaseClient.rpc("get_order_status", {
+    p_order_id: currentOrderId
+  });
+  if (error || !data || !data.length) return;
+
+  const order = data[0];
+  const waiting = order.estimated_minutes ? ` (${order.estimated_minutes} min)` : "";
+  $("orderStatus").hidden = false;
+  $("orderStatus").textContent = `${t().status[order.status] || order.status}${waiting}`;
+
+  if (order.status === "done" || order.status === "cancelled") {
+    clearInterval(statusTimer);
+  }
+}
+
+async function sendOrder() {
+  $("orderButton").disabled = true;
+  const items = [...cart.entries()].map(([menuItemId, quantity]) => ({
+    menu_item_id: menuItemId,
+    quantity
+  }));
+
+  const { data, error } = await supabaseClient.rpc("create_order", {
+    p_table_number: tableNumber,
+    p_note: $("orderNote").value,
+    p_items: items
+  });
+
+  if (error) {
+    console.error(error);
+    $("orderStatus").hidden = false;
+    $("orderStatus").textContent = error.message;
+    $("orderButton").disabled = false;
+    return;
+  }
+
+  currentOrderId = data;
+  cart.clear();
+  $("orderNote").value = "";
+  renderMenu();
+  renderCart();
+  $("orderStatus").hidden = false;
+  $("orderStatus").textContent = t().sent;
+  clearInterval(statusTimer);
+  statusTimer = setInterval(checkOrderStatus, 5000);
+  checkOrderStatus();
+}
+
+async function callWaiter() {
+  const { data: table, error: tableError } = await supabaseClient
+    .from("restaurant_tables")
+    .select("id")
+    .eq("table_number", tableNumber)
+    .single();
+
+  if (tableError) {
+    $("orderStatus").hidden = false;
+    $("orderStatus").textContent = tableError.message;
+    return;
+  }
+
+  const { error } = await supabaseClient.from("waiter_calls").insert({
+    table_id: table.id,
+    reason: "Customer called waiter",
+    status: "new"
+  });
+
+  $("orderStatus").hidden = false;
+  $("orderStatus").textContent = error ? error.message : t().waiterSent;
+}
+
+$("languageButton").onclick = () => {
+  language = language === "en" ? "am" : "en";
+  setTexts();
+  renderMenu();
+  renderCart();
+  checkOrderStatus();
+};
+$("orderButton").onclick = sendOrder;
+$("waiterButton").onclick = callWaiter;
+
+loadMenu();

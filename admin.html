@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Admin</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Owner Admin</h1>
+      <p>Menu, tables, staff, sales</p>
+    </div>
+    <button id="logoutButton" type="button">Logout</button>
+  </header>
+
+  <main>
+    <p id="adminMessage" class="message"></p>
+    <p><a href="kitchen.html">Open Kitchen Screen</a></p>
+
+    <h2 class="category-title">Today</h2>
+    <section class="cart">
+      <p id="todaySummary"><strong>Loading...</strong></p>
+      <div id="todayOrders"></div>
+    </section>
+
+    <h2 class="category-title">Add Menu Item</h2>
+    <section class="cart">
+      <form id="addItemForm">
+        <label>Category</label>
+        <select id="itemCategory"></select>
+        <label>Name</label>
+        <input id="itemName" required>
+        <label>Amharic name</label>
+        <input id="itemNameAm">
+        <label>Description</label>
+        <input id="itemDescription">
+        <label>Price (ETB)</label>
+        <input id="itemPrice" type="number" min="0" step="0.01" required>
+        <label>Image URL (optional)</label>
+        <input id="itemImage">
+        <label><input id="itemSpecial" type="checkbox"> Daily special</label>
+        <button id="orderButton" type="submit">Add Item</button>
+      </form>
+    </section>
+
+    <h2 class="category-title">Add Category</h2>
+    <section class="cart">
+      <form id="addCategoryForm">
+        <label>Name</label>
+        <input id="categoryName" required>
+        <label>Amharic name</label>
+        <input id="categoryNameAm">
+        <button id="orderButton" type="submit">Add Category</button>
+      </form>
+    </section>
+
+    <h2 class="category-title">Menu Items</h2>
+    <section id="adminMenu" class="menu-grid"></section>
+
+    <h2 class="category-title">Tables and QR Codes</h2>
+    <section class="cart">
+      <form id="addTableForm">
+        <label>New table number</label>
+        <input id="newTableNumber" type="number" min="1" required>
+        <button id="orderButton" type="submit">Add Table</button>
+      </form>
+      <p>Print this page to get table QR cards. After deployment, QR codes use your real website link.</p>
+    </section>
+    <section id="adminTables" class="menu-grid"></section>
+
+    <h2 class="category-title">Staff</h2>
+    <section class="cart">
+      <p>First create the person in Supabase Authentication, copy their User ID, then add them here.</p>
+      <form id="addStaffForm">
+        <label>User ID from Supabase Authentication</label>
+        <input id="staffUserId" required>
+        <label>Role</label>
+        <select id="staffRole">
+          <option value="chef">Chef</option>
+          <option value="owner">Owner</option>
+        </select>
+        <button id="orderButton" type="submit">Add Staff</button>
+      </form>
+    </section>
+    <section id="adminStaff" class="menu-grid"></section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
