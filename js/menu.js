@@ -17,7 +17,7 @@ const words = {
     cafe: "Cafe Menu", table: "Table", special: "Daily Special",
     cart: "Your Order", empty: "Your cart is empty.",
     note: "Note (example: no sugar)", total: "Total",
-    send: "Send Order", waiter: "Call Waiter", soldOut: "Sold out", half: "Half", full: "Full",
+    send: "Send Order", waiter: "Call Waiter", soldOut: "Sold out", half: "Half", full: "Full", cancelOrder: "Cancel Order", cancelConfirm: "Cancel this order?", tooLate: "Too late to cancel. Chef already accepted. Please call the waiter.",
     loading: "Loading menu...", loadError: "Menu could not load. Check internet and refresh.",
     sent: "Order sent. Please wait.", waiterSent: "Waiter called. Please wait.",
     status: { new: "Order received", preparing: "Preparing your order", ready: "Your order is ready", done: "Order finished. Thank you!", cancelled: "Order cancelled" }
@@ -26,7 +26,7 @@ const words = {
     cafe: "የካፌ ምናሌ", table: "ጠረጴዛ", special: "የዛሬ ልዩ",
     cart: "ትዕዛዝዎ", empty: "ጋሪዎ ባዶ ነው።",
     note: "ማስታወሻ (ለምሳሌ፡ ስኳር አይጨመር)", total: "ድምር",
-    send: "ትዕዛዝ ላክ", waiter: "አስተናጋጅ ጥራ", soldOut: "አልቋል", half: "ግማሽ", full: "ሙሉ",
+    send: "ትዕዛዝ ላክ", waiter: "አስተናጋጅ ጥራ", soldOut: "አልቋል", half: "ግማሽ", full: "ሙሉ", cancelOrder: "ትዕዛዙን ሰርዝ", cancelConfirm: "ይህን ትዕዛዝ መሰረዝ ይፈልጋሉ?", tooLate: "ለመሰረዝ ዘግይቷል። ሼፉ ተቀብሏል። እባክዎ አስተናጋጁን ይጥሩ።",
     loading: "ምናሌው እየተጫነ ነው...", loadError: "ምናሌው አልተጫነም። ኢንተርኔትዎን ይፈትሹ።",
     sent: "ትዕዛዙ ተልኳል። እባክዎ ይጠብቁ።", waiterSent: "አስተናጋጁ ተጠርቷል። እባክዎ ይጠብቁ።",
     status: { new: "ትዕዛዙ ደርሷል", preparing: "ትዕዛዝዎ እየተዘጋጀ ነው", ready: "ትዕዛዝዎ ዝግጁ ነው", done: "ትዕዛዙ ተጠናቋል። እናመሰግናለን!", cancelled: "ትዕዛዙ ተሰርዟል" }
@@ -49,6 +49,7 @@ function setTexts() {
   $("totalLabel").textContent = t().total;
   $("orderButton").textContent = t().send;
   $("waiterButton").textContent = t().waiter;
+  $("cancelButton").textContent = t().cancelOrder;
   $("languageButton").textContent = language === "en" ? "አማርኛ" : "English";
 }
 
@@ -75,7 +76,7 @@ function menuCard(item) {
   const quantity = cart.get(cartKey(item.id, portion)) || 0;
   const image = item.image_url ? `<img src="${item.image_url}" alt="">` : "";
   const portionButtons = item.half_price && item.available
-    ? `<div class="quantity-row">
+    ? `<div class="portion-row">
          <button type="button" data-portion-half="${item.id}" ${portion === "half" ? 'class="selected"' : ""}>${t().half} ${money(item.half_price)}</button>
          <button type="button" data-portion-full="${item.id}" ${portion === "full" ? 'class="selected"' : ""}>${t().full} ${money(item.price)}</button>
        </div>`
@@ -186,6 +187,7 @@ async function checkOrderStatus() {
   const waiting = order.estimated_minutes ? ` (${order.estimated_minutes} min)` : "";
   $("orderStatus").hidden = false;
   $("orderStatus").textContent = `${t().status[order.status] || order.status}${waiting}`;
+  $("cancelButton").hidden = !["new", "pending"].includes(order.status);
 
   if (order.status === "done" || order.status === "cancelled") {
     clearInterval(statusTimer);
@@ -225,6 +227,24 @@ async function sendOrder() {
   checkOrderStatus();
 }
 
+async function cancelOrder() {
+  if (!currentOrderId || !confirm(t().cancelConfirm)) return;
+  const { data, error } = await supabaseClient.rpc("cancel_order", {
+    p_order_id: currentOrderId
+  });
+  if (error) {
+    $("orderStatus").textContent = error.message;
+    return;
+  }
+  if (data === "too_late") {
+    $("orderStatus").textContent = t().tooLate;
+    $("cancelButton").hidden = true;
+    return;
+  }
+  $("cancelButton").hidden = true;
+  checkOrderStatus();
+}
+
 async function callWaiter() {
   const { data: table, error: tableError } = await supabaseClient
     .from("restaurant_tables")
@@ -257,5 +277,6 @@ $("languageButton").onclick = () => {
 };
 $("orderButton").onclick = sendOrder;
 $("waiterButton").onclick = callWaiter;
+$("cancelButton").onclick = cancelOrder;
 
 loadMenu();
