@@ -8,6 +8,7 @@ let language = "en";
 let categories = [];
 let menuItems = [];
 let cart = new Map();
+let selectedPortion = new Map();
 let currentOrderId = null;
 let statusTimer = null;
 
@@ -16,7 +17,7 @@ const words = {
     cafe: "Cafe Menu", table: "Table", special: "Daily Special",
     cart: "Your Order", empty: "Your cart is empty.",
     note: "Note (example: no sugar)", total: "Total",
-    send: "Send Order", waiter: "Call Waiter", soldOut: "Sold out",
+    send: "Send Order", waiter: "Call Waiter", soldOut: "Sold out", half: "Half", full: "Full",
     loading: "Loading menu...", loadError: "Menu could not load. Check internet and refresh.",
     sent: "Order sent. Please wait.", waiterSent: "Waiter called. Please wait.",
     status: { new: "Order received", preparing: "Preparing your order", ready: "Your order is ready", done: "Order finished. Thank you!", cancelled: "Order cancelled" }
@@ -25,7 +26,7 @@ const words = {
     cafe: "የካፌ ምናሌ", table: "ጠረጴዛ", special: "የዛሬ ልዩ",
     cart: "ትዕዛዝዎ", empty: "ጋሪዎ ባዶ ነው።",
     note: "ማስታወሻ (ለምሳሌ፡ ስኳር አይጨመር)", total: "ድምር",
-    send: "ትዕዛዝ ላክ", waiter: "አስተናጋጅ ጥራ", soldOut: "አልቋል",
+    send: "ትዕዛዝ ላክ", waiter: "አስተናጋጅ ጥራ", soldOut: "አልቋል", half: "ግማሽ", full: "ሙሉ",
     loading: "ምናሌው እየተጫነ ነው...", loadError: "ምናሌው አልተጫነም። ኢንተርኔትዎን ይፈትሹ።",
     sent: "ትዕዛዙ ተልኳል። እባክዎ ይጠብቁ።", waiterSent: "አስተናጋጁ ተጠርቷል። እባክዎ ይጠብቁ።",
     status: { new: "ትዕዛዙ ደርሷል", preparing: "ትዕዛዝዎ እየተዘጋጀ ነው", ready: "ትዕዛዝዎ ዝግጁ ነው", done: "ትዕዛዙ ተጠናቋል። እናመሰግናለን!", cancelled: "ትዕዛዙ ተሰርዟል" }
@@ -51,17 +52,34 @@ function setTexts() {
   $("languageButton").textContent = language === "en" ? "አማርኛ" : "English";
 }
 
+function portionOf(item) {
+  return item.half_price ? (selectedPortion.get(item.id) || "full") : "full";
+}
+function priceOf(item, portion) {
+  return portion === "half" && item.half_price ? Number(item.half_price) : Number(item.price);
+}
+function cartKey(itemId, portion) { return `${itemId}:${portion}`; }
+
 function changeQuantity(itemId, change) {
-  const next = (cart.get(itemId) || 0) + change;
-  if (next <= 0) cart.delete(itemId);
-  else cart.set(itemId, Math.min(next, 50));
+  const item = menuItems.find((menuItem) => menuItem.id === itemId);
+  const key = cartKey(itemId, portionOf(item));
+  const next = (cart.get(key) || 0) + change;
+  if (next <= 0) cart.delete(key);
+  else cart.set(key, Math.min(next, 50));
   renderMenu();
   renderCart();
 }
 
 function menuCard(item) {
-  const quantity = cart.get(item.id) || 0;
+  const portion = portionOf(item);
+  const quantity = cart.get(cartKey(item.id, portion)) || 0;
   const image = item.image_url ? `<img src="${item.image_url}" alt="">` : "";
+  const portionButtons = item.half_price && item.available
+    ? `<div class="quantity-row">
+         <button type="button" data-portion-half="${item.id}" ${portion === "half" ? 'class="selected"' : ""}>${t().half} ${money(item.half_price)}</button>
+         <button type="button" data-portion-full="${item.id}" ${portion === "full" ? 'class="selected"' : ""}>${t().full} ${money(item.price)}</button>
+       </div>`
+    : "";
   const action = item.available
     ? `<div class="quantity-row">
          <button type="button" data-minus="${item.id}">-</button>
@@ -74,7 +92,8 @@ function menuCard(item) {
     ${image}
     <h3>${itemName(item)}</h3>
     <p>${item.description || ""}</p>
-    <p class="price">${money(item.price)}</p>
+    <p class="price">${money(priceOf(item, portion))}</p>
+    ${portionButtons}
     ${action}
   </article>`;
 }
@@ -85,6 +104,12 @@ function bindQuantityButtons() {
   });
   document.querySelectorAll("[data-minus]").forEach((button) => {
     button.onclick = () => changeQuantity(Number(button.dataset.minus), -1);
+  });
+  document.querySelectorAll("[data-portion-half]").forEach((button) => {
+    button.onclick = () => { selectedPortion.set(Number(button.dataset.portionHalf), "half"); renderMenu(); };
+  });
+  document.querySelectorAll("[data-portion-full]").forEach((button) => {
+    button.onclick = () => { selectedPortion.set(Number(button.dataset.portionFull), "full"); renderMenu(); };
   });
 }
 
@@ -105,9 +130,10 @@ function renderMenu() {
 
 function cartTotal() {
   let total = 0;
-  for (const [itemId, quantity] of cart) {
-    const item = menuItems.find((menuItem) => menuItem.id === itemId);
-    if (item) total += Number(item.price) * quantity;
+  for (const [key, quantity] of cart) {
+    const [itemId, portion] = key.split(":");
+    const item = menuItems.find((menuItem) => menuItem.id === Number(itemId));
+    if (item) total += priceOf(item, portion) * quantity;
   }
   return total;
 }
@@ -116,9 +142,11 @@ function renderCart() {
   if (!cart.size) {
     $("cartItems").innerHTML = `<p>${t().empty}</p>`;
   } else {
-    $("cartItems").innerHTML = [...cart.entries()].map(([itemId, quantity]) => {
-      const item = menuItems.find((menuItem) => menuItem.id === itemId);
-      return `<div class="cart-row"><span>${itemName(item)} x ${quantity}</span><strong>${money(item.price * quantity)}</strong></div>`;
+    $("cartItems").innerHTML = [...cart.entries()].map(([key, quantity]) => {
+      const [itemId, portion] = key.split(":");
+      const item = menuItems.find((menuItem) => menuItem.id === Number(itemId));
+      const portionLabel = item.half_price ? ` (${portion === "half" ? t().half : t().full})` : "";
+      return `<div class="cart-row"><span>${itemName(item)}${portionLabel} x ${quantity}</span><strong>${money(priceOf(item, portion) * quantity)}</strong></div>`;
     }).join("");
   }
   $("cartTotal").textContent = money(cartTotal());
@@ -166,10 +194,10 @@ async function checkOrderStatus() {
 
 async function sendOrder() {
   $("orderButton").disabled = true;
-  const items = [...cart.entries()].map(([menuItemId, quantity]) => ({
-    menu_item_id: menuItemId,
-    quantity
-  }));
+  const items = [...cart.entries()].map(([key, quantity]) => {
+    const [menuItemId, portion] = key.split(":");
+    return { menu_item_id: Number(menuItemId), quantity, portion };
+  });
 
   const { data, error } = await supabaseClient.rpc("create_order", {
     p_table_number: tableNumber,

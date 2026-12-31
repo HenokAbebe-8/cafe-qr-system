@@ -97,3 +97,4 @@ main { max-width: 760px; margin: 0 auto; padding: 14px; }
 #orderButton { width: 100%; margin-top: 14px; }
 .message, .status { font-weight: bold; }
 .status { background: #dcfce7; border-radius: 10px; padding: 12px; }
+button.selected { outline: 3px solid #b8860b; }

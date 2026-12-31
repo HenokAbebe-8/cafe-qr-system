@@ -48,7 +48,7 @@ async function requireStaff() {
 async function loadOrders() {
   const { data: orders, error } = await supabaseClient
     .from("orders")
-    .select("id, status, note, total_amount, estimated_minutes, created_at, restaurant_tables(table_number), order_items(quantity, unit_price, menu_items(name))")
+    .select("id, status, note, total_amount, estimated_minutes, created_at, restaurant_tables(table_number), order_items(quantity, unit_price, portion, menu_items(name))")
     .in("status", ["new", "pending", "preparing", "accepted", "ready"])
     .order("created_at", { ascending: true });
 
@@ -71,7 +71,7 @@ async function loadOrders() {
   ordersBox.innerHTML = orders.map((order) => {
     const tableNumber = order.restaurant_tables ? order.restaurant_tables.table_number : "?";
     const items = (order.order_items || []).map((item) =>
-      `<li>${item.menu_items ? item.menu_items.name : "Item"} x ${item.quantity}</li>`
+      `<li>${item.menu_items ? item.menu_items.name : "Item"}${item.portion === "half" ? " (Half)" : ""} x ${item.quantity}</li>`
     ).join("");
     const note = order.note ? `<p><strong>Note:</strong> ${order.note}</p>` : "";
 

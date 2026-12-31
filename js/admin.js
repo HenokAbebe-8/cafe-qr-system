@@ -61,12 +61,13 @@ async function loadMenuAdmin() {
     return `<article class="menu-card">
       <h3>${item.name} ${item.name_am ? `(${item.name_am})` : ""}</h3>
       <p>${category ? category.name : ""} - ${item.description || ""}</p>
-      <p class="price">${money(item.price)}</p>
+      <p class="price">${money(item.price)}${item.half_price ? ` / Half ${money(item.half_price)}` : ""}</p>
       <p>${item.available ? "Available" : "Sold out"}${item.is_daily_special ? " - Daily special" : ""}</p>
       <button type="button" data-toggle-available="${item.id}">${item.available ? "Mark Sold Out" : "Mark Available"}</button>
       <button type="button" data-toggle-special="${item.id}">${item.is_daily_special ? "Remove Special" : "Make Daily Special"}</button>
       <button type="button" data-edit-price="${item.id}">Change Price</button>
       <button type="button" data-change-image="${item.id}">Change Image</button>
+      <button type="button" data-half-price="${item.id}">Half Price</button>
       <button type="button" data-delete-item="${item.id}">Delete</button>
     </article>`;
   }).join("");
@@ -121,6 +122,17 @@ async function loadMenuAdmin() {
       picker.click();
     };
   });
+  document.querySelectorAll("[data-half-price]").forEach((button) => {
+    button.onclick = async () => {
+      const item = menuItems.find((m) => m.id === Number(button.dataset.halfPrice));
+      const value = prompt(`Half price for ${item.name} (ETB). Empty = no half option`, item.half_price || "");
+      if (value === null) return;
+      const { error } = await supabaseClient.from("menu_items")
+        .update({ half_price: value.trim() === "" ? null : Number(value) }).eq("id", item.id);
+      if (error) showMessage(error.message);
+      loadMenuAdmin();
+    };
+  });
   document.querySelectorAll("[data-delete-item]").forEach((button) => {
     button.onclick = async () => {
       const item = menuItems.find((m) => m.id === Number(button.dataset.deleteItem));
@@ -152,6 +164,7 @@ document.getElementById("addItemForm").addEventListener("submit", async (event) 
     name_am: document.getElementById("itemNameAm").value.trim() || null,
     description: document.getElementById("itemDescription").value.trim(),
     price: Number(document.getElementById("itemPrice").value),
+    half_price: document.getElementById("itemHalfPrice").value === "" ? null : Number(document.getElementById("itemHalfPrice").value),
     image_url: imageUrl,
     available: true,
     is_daily_special: document.getElementById("itemSpecial").checked
