@@ -479,7 +479,8 @@ async function loadMonthlyReport() {
   const itemTotals = new Map();
   const dayTotals = new Map();
   paid.forEach((order) => {
-    const day = new Date(order.created_at).getDate();
+    const orderDate = new Date(order.created_at);
+    const day = calendarMode === "ethiopian" ? ethiopianDateText(orderDate) : `day ${orderDate.getDate()}`;
     dayTotals.set(day, (dayTotals.get(day) || 0) + Number(order.total_amount || 0));
     (order.order_items || []).forEach((item) => {
       const name = item.menu_items ? item.menu_items.name : "Item";
@@ -499,7 +500,7 @@ async function loadMonthlyReport() {
     <p>Orders: ${paid.length} paid, ${cancelled.length} cancelled (${byCustomer} by customer, ${byChef} by chef)</p>
     <p>Cancelled money: ${cancelledCash} ETB</p>
     <p>Average order: ${average} ETB</p>
-    ${bestDay ? `<p>Best day: day ${bestDay[0]} - ${bestDay[1]} ETB</p>` : ""}
+    ${bestDay ? `<p>Best day: ${bestDay[0]} - ${bestDay[1]} ETB</p>` : ""}
     <h3>Best selling items</h3>
     ${bestItems.length ? bestItems.map(([name, v]) => `<div class="order-row"><span>${name}</span><strong>${v.quantity} sold - ${v.money} ETB</strong></div>`).join("") : "<p>No sales this month.</p>"}
   `;
