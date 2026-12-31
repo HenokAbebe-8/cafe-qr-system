@@ -4,6 +4,28 @@ const adminMessage = document.getElementById("adminMessage");
 let categories = [];
 let menuItems = [];
 let currentUserId = null;
+let calendarMode = "gregorian";
+
+const ethiopianMonths = [
+  "Meskerem (መስከረም)", "Tikimt (ጥቅምት)", "Hidar (ኅዳር)", "Tahsas (ታኅሣሥ)",
+  "Tir (ጥር)", "Yekatit (የካቲት)", "Megabit (መጋቢት)", "Miyazya (ሚያዝያ)",
+  "Ginbot (ግንቦት)", "Sene (ሰኔ)", "Hamle (ሐምሌ)", "Nehase (ነሐሴ)", "Pagumen (ጳጉሜን)"
+];
+
+function ethiopianDateText(date) {
+  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
+  const a = Math.floor((14 - m) / 12);
+  const y2 = y + 4800 - a;
+  const m2 = m + 12 * a - 3;
+  const jdn = d + Math.floor((153 * m2 + 2) / 5) + 365 * y2
+    + Math.floor(y2 / 4) - Math.floor(y2 / 100) + Math.floor(y2 / 400) - 32045;
+  const r = (jdn - 1723856) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  const year = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
+  const month = Math.floor(n / 30) + 1;
+  const day = (n % 30) + 1;
+  return `${ethiopianMonths[month - 1]} ${day}, ${year} EC`;
+}
 
 function money(value) { return `${Number(value).toFixed(0)} ETB`; }
 function showMessage(text) { adminMessage.textContent = text; }
@@ -286,7 +308,9 @@ async function loadTodayOrders() {
     .filter((order) => order.status !== "cancelled")
     .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
 
-  const dayLabel = start.toLocaleDateString();
+  const dayLabel = calendarMode === "ethiopian"
+    ? ethiopianDateText(start)
+    : start.toLocaleDateString();
   document.getElementById("todaySummary").textContent =
     `${dayLabel}: ${orders.length} orders, ${money(total)} total (cash)`;
   document.getElementById("todayOrders").innerHTML = orders.map((order) => {
@@ -301,6 +325,15 @@ async function loadTodayOrders() {
     </div>`;
   }).join("") || "<p>No orders on this day.</p>";
 }
+
+document.querySelectorAll("[data-calendar]").forEach((button) => {
+  button.onclick = () => {
+    calendarMode = button.dataset.calendar;
+    document.querySelectorAll("[data-calendar]").forEach((b) =>
+      b.classList.toggle("selected", b === button));
+    loadTodayOrders();
+  };
+});
 
 const historyDateInput = document.getElementById("historyDate");
 if (historyDateInput) {
