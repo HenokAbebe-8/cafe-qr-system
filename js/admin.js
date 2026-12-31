@@ -3,6 +3,7 @@
 const adminMessage = document.getElementById("adminMessage");
 let categories = [];
 let menuItems = [];
+let currentUserId = null;
 
 function money(value) { return `${Number(value).toFixed(0)} ETB`; }
 function showMessage(text) { adminMessage.textContent = text; }
@@ -22,6 +23,7 @@ async function requireOwner() {
     showMessage("Only the owner can open this page.");
     return false;
   }
+  currentUserId = sessionData.session.user.id;
   return true;
 }
 
@@ -162,14 +164,18 @@ async function loadStaff() {
     .order("created_at");
   if (error) { showMessage(error.message); return; }
 
-  document.getElementById("adminStaff").innerHTML = staff.map((person) =>
-    `<article class="menu-card">
-      <h3>${person.role}</h3>
+  document.getElementById("adminStaff").innerHTML = staff.map((person) => {
+    const isMe = person.user_id === currentUserId;
+    const buttons = isMe
+      ? "<p><strong>This is you. Your role cannot be changed here.</strong></p>"
+      : `<button type="button" data-role-chef="${person.user_id}">Make Chef</button>
+         <button type="button" data-role-owner="${person.user_id}">Make Owner</button>`;
+    return `<article class="menu-card">
+      <h3>${person.role}${isMe ? " (you)" : ""}</h3>
       <p>${person.user_id}</p>
-      <button type="button" data-role-chef="${person.user_id}">Make Chef</button>
-      <button type="button" data-role-owner="${person.user_id}">Make Owner</button>
-    </article>`
-  ).join("");
+      ${buttons}
+    </article>`;
+  }).join("");
 
   document.querySelectorAll("[data-role-chef]").forEach((button) => {
     button.onclick = async () => {
